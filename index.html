@@ -1,0 +1,102 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Elin 食育シミュレーター</title><link rel="stylesheet" href="style.css"></head><body>
+<header><div class="brand"><span class="logo">食</span><div><h1>Elin 食育シミュレーター</h1><p>Nightly 最新版向け</p></div></div><div class="header-actions"><button id="reload" class="secondary">最新版を再取得</button></div></header>
+<div class="shell"><nav aria-label="画面"><button data-tab="sim" class="active">食事シミュレーション</button><button data-tab="forecast">実測データから予測</button><button data-tab="frequency">食事頻度計算</button></nav>
+<div id="dataStatus" role="status" class="status" hidden></div>
+<main id="sim" class="page"><div class="workspace"><section class="panel"><div class="section-head"><h2>食事の性能</h2></div>
+<div id="directMeal"><div class="grid form-grid"><label>栄養<input type="number" id="directNutrition" min="0" max="10000" value="40"></label><label>品質（QualityLv）<input type="number" id="directQuality" min="-100" max="1000" value="5"></label><label>食事特性の入力単位<select id="traitUnit"><option value="raw">内部値（丸めなし）</option><option value="display">換算段階（概算・アプリ独自）</option></select></label><label>食事の種類<select id="directOrigin"><option value="other">調理済み・その他</option><option value="meat">生肉</option><option value="fish">生魚</option><option value="dough">生粉</option></select></label><label class="check"><input id="directCrafted" type="checkbox">作成品</label><label class="check"><input id="directFresh" type="checkbox">できたて</label></div>
+<div class="table-wrap"><table><thead><tr><th>主能力</th><th>食事特性</th><th>潜在特性</th></tr></thead><tbody id="directTraits"></tbody></table></div>
+<details><summary>その他の食事特性（人肉・血の糧など）</summary><div class="grid form-grid"><label class="check"><input id="directHuman" type="checkbox">人肉</label><label class="check"><input id="directUndead" type="checkbox">不浄</label><label>血の糧 内部値<input id="directBlood" type="number" value="0"></label><label>コラーゲン 内部値<input id="directCollagen" type="number" value="0"></label><label>カテキン 内部値<input id="directCatechin" type="number" value="0"></label></div><label>その他Element（JSON、例：神肉・妹・水泳・信仰関連）<textarea id="directExtra" rows="3" placeholder='{"758":1}'></textarea></label><label>食事特性の処理順（内部IDをカンマ区切り）<input id="elementOrder" placeholder="例：440,70,700,10,2"></label><label class="check"><input id="showFoodEnc" type="checkbox" checked>通常の食事特性表示対象（ShowFoodEnc）</label></details>
+<p class="small muted" id="unitNote">内部値はゲーム内で表示されるLvより細かく、誤差のない入力に必要です。</p></div>
+<details><summary>保存した料理</summary><div id="savedList"></div><label>JSONインポート<input type="file" id="importFood" accept=".json,application/json"></label><button class="secondary compact" id="exportFoods">保存データを出力</button></details>
+<div class="subhead"><h3>食事の回数</h3></div><div class="grid form-grid"><label>食事回数（最大1,000,000回）<input id="meals" type="number" min="1" max="1000000" value="100"></label><label>1日当たりの食事回数<input id="mealsPerDay" type="number" min="0" step="any" placeholder="任意"><small class="muted">小数可（0.2＝5日に1食）。未入力なら同行日数固定。</small></label><label>自動食事の場面<select id="autoMode"><option value="auto">対象から自動判定</option><option value="region">ワールドマップ移動後の自動食事（66）</option><option value="idle">通常AI（NPC・60）</option><option value="branch">拠点の不在時処理（住民）</option></select></label><label>食間時間（特殊効果用・内部分）<input id="minutes" type="number" min="0" value="0"></label></div><div class="subhead"><h3>食事するキャラクター</h3><button id="reset" class="secondary compact">初期値に戻す</button></div><div class="grid form-grid">
+<label>対象<select id="who"><option value="pc">プレイヤー</option><option value="party">仲間（NPC）</option><option value="faction">所属拠点NPC（パーティ外）</option><option value="npc">所属外NPC</option></select></label><label>自動食事の開始空腹度<output id="hungerLabel" class="auto-hunger">—</output></label>
+<label>祝福状態<select id="bless"><option value="normal">普通</option><option value="blessed">祝福</option><option value="cursed">呪い</option><option value="doomed">堕落（呪い扱い）</option></select></label><label>摂取方法<select id="eatMode"><option value="auto">自動</option><option value="food">食べる</option><option value="drink">飲む</option></select></label>
+<label>栄養満点Lv<input id="slowFood" type="number" min="0" max="100" value="0"></label><label>開始時の同行日数<input id="days" type="number" min="0" value="0"></label><label>経験値同行補正 %（任意）<input id="daysBonus" type="number" min="0" placeholder="自動"><small id="effectiveDaysBonus" class="muted">自動：100%</small></label><label>プレイヤーの美食家Lv（作成品）<input id="eatGourmet" type="number" value="0" min="0" max="3"></label>
+<label>大食いLv<input id="heavy" type="number" value="0" min="0"></label><label>少食Lv<input id="light" type="number" value="0" min="0"></label><label>北の国からLv<input id="north" type="number" value="0" min="0"></label><label>予測用乱数シード<input id="seed" type="number" value="1" min="-2147483648" max="2147483647"></label>
+</div><div class="checks"><label class="check"><input id="dining" type="checkbox">食堂</label><label class="check"><input id="human" type="checkbox">人間</label><label class="check"><input id="cannibal" type="checkbox">カンニバリズム</label><label class="check"><input id="vampire" type="checkbox">吸血症</label><label class="check"><input id="iron" type="checkbox">鉄の胃袋</label><label class="check"><input id="decayed" type="checkbox">腐敗</label><label class="check"><input id="anorexia" type="checkbox">拒食症</label><label class="check"><input id="field" type="checkbox">栄養制限無効フィールド</label><label class="check"><input id="leftover" type="checkbox">食べ残し対象</label></div>
+<details><summary>特殊食事・時間・体格の内部状態</summary><div class="grid form-grid"><label>神肉摂取数（GetInt(117)）<input id="godCount" type="number" value="0"></label><label>妹摂取数（GetInt(112)）<input id="littleCount" type="number" value="0"></label><label>現在のゲーム内時刻<input id="worldTime" type="number" value="0"></label><label>カンニバリズム期限（GetInt(31)）<input id="cannibalUntil" type="number" value="0"></label><label>身長（cm）<input id="height" type="number" value="170"></label><label>体重（内部値）<input id="weight" type="number" value="60"></label><label class="check"><input id="fixedWeight" type="checkbox">体重固定</label><label class="check"><input id="mutant" type="checkbox">変異人</label><label class="check"><input id="agent" type="checkbox">エージェント（空腹変動なし）</label></div></details><div class="char-input"><div class="section-head"><h2>キャラクターの能力値</h2><button id="copyAll" class="secondary compact">筋力の設定を全能力へ</button></div><p class="muted small">経験値分母＝100＋25×max(0, vBase＋vSource)。主能力上昇のたびに再計算します。vPotential は内部恒久潜在です。実際の潜在 = vPotential + vSourcePotential + vTempPotential + 最低潜在（主能力80、技能100）。必要XPはバニラ固定1000。技能は習得済みなら基礎値＋ソース加算を入力。</p><div class="table-wrap"><table><thead><tr><th>能力</th><th>vBase</th><th>vSource</th><th>vPotential</th><th>vSourcePotential</th><th>vTempPotential</th><th>vExp</th><th>必要XP</th></tr></thead><tbody id="character"></tbody></table></div></div></section><section class="panel result-panel"><div class="section-head"><h2>シミュレーション結果</h2><button id="saveMeal" class="secondary compact">料理を保存</button></div><div id="warnings"></div><div id="calcProgressPanel" class="calc-progress" hidden><div class="section-head"><span id="calcProgressText" role="status"></span><button type="button" id="calcAction" class="secondary compact">中止</button></div><progress id="calcProgressBar" value="0" max="100"></progress></div><div id="simOutput"><div id="mealTitle" class="meal-title">—</div><div class="metrics" id="metrics"></div><h3>主能力ごとの効果（1食）</h3><div class="table-wrap"><table class="result-table"><thead><tr><th>主能力</th><th>食事特性<br><small>内部値</small></th><th>潜在特性<br><small>内部値</small></th><th>入力経験値</th><th>調整XP<br><small>余剰処理前</small></th><th>一時潜在加算</th></tr></thead><tbody id="oneResult"></tbody></table></div>
+<details open><summary>倍率・栄養計算の内訳</summary><div id="trace"></div></details><details><summary>完成品の全Element</summary><div id="allTraits" class="table-wrap"></div></details>
+<h3 id="growthHeading">成長を続けた場合</h3><p id="mealTiming" class="muted small" hidden></p>
+<p class="muted small">同じ料理を自動食事の開始条件で繰り返し摂取。毎回、更新済みの基礎値・潜在で経験値補正を再計算します。NPCの待機・移動による食事開始の遅れは含みません。</p><div class="table-wrap"><table><thead><tr><th>主能力</th><th>開始</th><th>終了</th><th>上昇</th><th>終了潜在</th><th>終了XP</th><th>能力によるXP倍率<br><small>潜在100換算・開始→終了</small></th><th>調整XP<br><small>1食目→最終食</small></th></tr></thead><tbody id="growthResult"></tbody></table></div>
+<div id="growthBars"></div><div id="growthIntervalBars"></div><div id="sideEffects"></div><div class="section-head"><button id="download" class="secondary">結果をCSV出力</button><button id="exportCase" class="secondary">予測条件をJSON出力</button></div></div></section></div>
+</main>
+<main id="forecast" class="page" hidden><div class="workspace forecast-workspace">
+<section class="panel"><h2>食事記録を読み込む</h2>
+<p class="muted small">同じキャラクターのElinFoodTrace JSONを2件以上選択してください。複数ファイル・配列形式に対応します。</p>
+<div class="trace-upload"><label>食事データJSON<input id="forecastFiles" type="file" multiple accept=".json,application/json"></label><div class="section-head"><small id="forecastFileStatus" role="status" class="muted">未選択</small><button id="forecastClear" class="secondary compact">クリア</button></div></div>
+<div id="forecastErrors"></div>
+<div id="forecastGroupPanel" hidden><label>対象の記録<select id="forecastGroup"></select></label><div id="forecastSummary" class="metrics"></div><div id="forecastWarnings"></div>
+<details><summary>記録された食事と能力の詳細</summary><div id="forecastObserved" class="table-wrap"></div></details>
+<div class="subhead"><h3>今後の食事条件</h3></div><div class="grid form-grid">
+<label>追加の食事回数<input id="forecastMeals" type="number" min="1" max="1000000" value="100"></label>
+<label>1日当たりの食事回数<input id="forecastRate" type="number" min="0" step="any" placeholder="実測から推定"><small class="muted">変更可。未入力の場合は時刻・日数固定。</small></label>
+<label>直近の同行日数<input id="forecastDays" type="number" min="0" step="1" placeholder="未入力なら実測補正を固定"><small id="forecastDaysHint" class="muted"></small></label>
+<label>食事パターン<select id="forecastPattern"><option value="cycle">実測の食事・空腹度を順に反復</option><option value="last">最後の1食の条件を反復</option></select></label>
+<label>予測用乱数シード<input id="forecastSeed" type="number" value="1" min="-2147483648" max="2147483647"></label></div>
+<button id="forecastRun">予測する</button>
+</div></section>
+<section class="panel result-panel"><div class="section-head"><h2>実測・予測結果</h2><button id="forecastExport" class="secondary compact" disabled>CSV出力</button></div>
+<div id="forecastEmpty" class="empty-forecast">JSONを読み込むと、直近の状態から今後の成長を予測できます。</div>
+<div class="calc-progress" id="forecastProgress" hidden><div class="section-head"><span id="forecastProgressText" role="status"></span><button id="forecastStop" class="secondary compact">中止</button></div><progress id="forecastProgressBar" max="100" value="0"></progress></div>
+<div id="forecastOutput" hidden><div id="forecastResultMetrics" class="metrics"></div>
+<h3>主能力の成長</h3><div class="table-wrap"><table><thead><tr><th>主能力</th><th>記録開始</th><th>直近</th><th>予測終了</th><th>今後の上昇</th><th>終了潜在</th><th>終了XP</th></tr></thead><tbody id="forecastResultRows"></tbody></table></div>
+<div id="forecastGraphs"></div><div id="forecastIntervalBars"></div><div id="forecastResultNotes"></div>
+</div></section></div></main>
+<main id="frequency" class="page" hidden><div class="workspace frequency-workspace">
+<section class="panel"><div class="section-head"><h2>食事頻度の条件</h2><button id="rateFromSim" class="secondary compact">食事・フィートを取り込む</button></div>
+<div class="grid form-grid">
+<label>食事する場面<select id="rateMode"><option value="region">ワールドマップ</option><option value="normal">通常マップ</option><option value="branch">拠点の非リアルタイム処理</option></select></label>
+<label>対象<select id="rateWho"><option value="party">仲間（NPC）</option><option value="pc">プレイヤー</option><option value="faction">パーティ外のNPC</option></select></label>
+<label>栄養<input id="rateNutrition" type="number" value="72" min="0" max="10000"></label>
+<label>食前空腹度<input id="rateHunger" type="number" min="1" max="100" placeholder="自動"></label>
+<label>大食いLv<input id="rateHeavy" type="number" min="0" value="0"></label>
+<label>少食Lv<input id="rateLight" type="number" min="0" value="0"></label>
+<label>北の国からLv<input id="rateNorth" type="number" min="0" value="0"></label>
+<label>目標食事回数<input id="rateGoal" type="number" value="100" min="1" max="1000000"></label>
+</div>
+<details><summary>その他の空腹回復補正</summary><div class="checks">
+<label class="check"><input id="rateCannibal" type="checkbox">カンニバリズム</label><label class="check"><input id="rateHumanFood" type="checkbox">人肉</label><label class="check"><input id="rateVampire" type="checkbox">吸血症</label><label class="check"><input id="rateBloodFood" type="checkbox">血の糧あり</label><label class="check"><input id="rateDecayed" type="checkbox">腐敗</label><label class="check"><input id="rateUndead" type="checkbox">不浄</label><label class="check"><input id="rateIron" type="checkbox">鉄の胃袋</label></div></details>
+<div id="rateRuntime">
+<div class="subhead"><h3>速度・ゲーム時間</h3></div>
+<div class="grid form-grid">
+<label>PCの速度<input id="ratePCSpeed" type="number" min="1" value="100"></label>
+<label>キャラの速度<input id="rateSpeed" type="number" min="1" value="100"></label>
+<label>倍速モード<select id="rateGameSpeed"><option value="1">1倍速</option><option value="2">2倍速</option><option value="5">5倍速</option></select></label>
+<label>FPS<input id="rateFPS" type="number" value="60" min="1" step="any"></label>
+<label>ゲーム内1時間の設定秒数（secsPerHour）<input id="rateSecsPerHour" type="number" min="0.0001" step="any" placeholder="実値を入力"></label>
+<label>PC基準行動間隔（baseActTime・秒）<input id="rateBaseActTime" type="number" min="0.0001" step="any" placeholder="実値を入力"></label>
+</div>
+<p class="small muted">時間設定は実ゲームの値を使用します。未入力の場合は以下から取得してください。</p><details><summary>ゲーム設定を取得する方法・追加倍率</summary>
+<label>ターボ等の追加速度倍率<input id="rateTurbo" type="number" min="0.001" step="any" value="1"></label>
+<p class="small muted">下記の式をReflexCLIの cs.eval で評価し、返されたJSONを貼り付けてください。FPSは取得時の瞬間値です。</p>
+<textarea id="rateSettingsCode" readonly rows="4" aria-label="設定取得用コード">Newtonsoft.Json.JsonConvert.SerializeObject(new { secsPerHour=EClass.setting.secsPerHour, baseActTime=EClass.player.baseActTime, defaultPace=EClass.setting.defaultActPace, regionSpeed=EClass.setting.render.anime.regionSpeed, pcSpeed=EClass.pc.Speed, travel=EClass.pc.Evalue(240), travelFactor=EClass.pc.Evalue(407), ignoreWeather=EClass.pc.HasElement(408), fps=1f/UnityEngine.Time.smoothDeltaTime })</textarea>
+<label>取得したJSON<textarea id="rateSettingsJSON" rows="2" placeholder='{"secsPerHour": …}'></textarea></label><button id="rateImportSettings" class="secondary compact">設定を反映</button><small id="rateImportStatus" class="muted" role="status"></small>
+</details>
+</div>
+<div id="rateRegion">
+<div class="subhead"><h3>ワールドマップの移動条件</h3></div>
+<div class="grid form-grid">
+<label>旅歩き（Element 240）<input id="rateTravel" type="number" value="0" min="-20"></label>
+<label>移動補正（Element 407）<input id="rateTravelFactor" type="number" value="0" min="-5"></label>
+<label>天候<select id="rateWeather"><option value="clear">通常</option><option value="rain">雨</option><option value="heavyRain">豪雨</option><option value="snow">雪</option><option value="heavySnow">大雪</option></select></label>
+<label>地形<select id="rateTerrain"><option value="other">通常</option><option value="48">地形素材ID 48</option></select></label>
+<label>PCの荷重状態<select id="rateBurden"><option value="0">通常〜Phase 2</option><option value="3">Phase 3</option><option value="4">Phase 4</option></select></label>
+<label>移動中の割合（%）<input id="rateMoveShare" type="number" value="100" min="0" max="100" step="any"><small class="muted">ゲームが進行している時間中の移動割合</small></label>
+<label>移動基準間隔（defaultActPace）<input id="rateDefaultPace" type="number" min="0.0001" step="any" placeholder="実値を入力"></label>
+<label>地域移動倍率（regionSpeed）<input id="rateRegionSpeed" type="number" min="0.0001" step="any" placeholder="実値を入力"></label>
+</div><label class="check"><input id="rateIgnoreWeather" type="checkbox">天候補正無効（Element 408）</label>
+</div></section>
+<section class="panel result-panel"><div class="section-head"><h2>食事頻度の予測</h2></div>
+<div id="rateRecoveryMetrics" class="metrics"></div>
+<div id="rateNotice" class="notice" role="status" hidden></div>
+<div id="rateOutput" hidden>
+<div id="rateHero"><span>1日当たりの食事回数（期待値）</span><strong id="rateDaily">—</strong><small id="rateInterval"></small></div>
+<div id="rateMetrics" class="metrics"></div>
+<h3>空腹度が増える仕組み</h3>
+<div id="rateBreakdown"></div>
+<div id="rateChart" hidden><div id="rateChartBar"><span id="rateChartForced"></span></div><div class="rate-legend"><span>移動による強制ターン</span><span>通常ターン</span></div></div>
+<div class="rate-actions"><button id="rateApplySim">食事シミュレーションへ反映</button><button id="rateApplyForecast" class="secondary">実測予測へ反映</button></div>
+</div>
+<details><summary>計算条件・精度について</summary><p class="small muted">参照版 EA 23.365 Nightly。通常の空腹増加は50ターンごとに1/3の確率。ワールドマップでは移動時の強制ターンと速度差で決まる通常ターンを合計します。日付タイマーのフレーム端数切り捨ても反映します。</p><p class="small muted">一定FPS・速度・食事供給・連続したゲーム進行を仮定した期待値です。AIの食事探索、食事開始の遅れ、睡眠・特殊時間進行・空腹度100での増加打ち切り、移動・行動の割り込みは再現しません。食前空腹度の自動値はNPCが60、ワールドマップのPCが66です。移動後の自動食事のみを想定する場合は66を入力してください。PCの通常マップでは指定空腹度で手動摂取するモデルです。</p><p class="small muted">「栄養満点」は食事経験値の補正であり、空腹度の回復量には影響しません。必要な時間設定は実ゲームから取得してください。</p></details>
+</section></div></main>
+</div><footer>非公式ファンツール • 参照コード計算</footer><script type="module" src="app.mjs"></script></body></html>
