@@ -1,6 +1,6 @@
-import {normalizeTraceRecord} from './trace-format.mjs?v=0.9.5';
+import {normalizeTraceRecord} from './trace-format.mjs?v=0.9.6';
 // Forecast from user-exported ElinFoodTrace records; all meal arithmetic uses engine.mjs.
-import {ATTRS, MAX_MEALS, GROWTH_SAMPLE_LIMIT, attributeWithoutLink, daysBonus, eat, random, validateRuntimeTrace, i32, createGrowthIntervalRecorder} from './engine.mjs?v=0.9.5';
+import {ATTRS, MAX_MEALS, GROWTH_SAMPLE_LIMIT, attributeWithoutLink, daysBonus, eat, random, validateRuntimeTrace, i32, createGrowthIntervalRecorder} from './engine.mjs?v=0.9.6';
 const minsPerDay=1440;
 const mainIds=ATTRS.map(a=>a.id);
 const int32=n=>Number.isInteger(n)&&n>=-2147483648&&n<=2147483647;

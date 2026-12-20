@@ -1,4 +1,4 @@
-import {normalizeTraceRecord} from './trace-format.mjs?v=0.9.5';
+import {normalizeTraceRecord} from './trace-format.mjs?v=0.9.6';
 // Independent model of the reference methods, not game code or assets.
 export const ATTRS = [{id:70,name:'筋力',alias:'STR'},{id:71,name:'耐久',alias:'END'},{id:72,name:'器用',alias:'DEX'},{id:73,name:'感覚',alias:'PER'},{id:74,name:'学習',alias:'LER'},{id:75,name:'意志',alias:'WIL'},{id:76,name:'魔力',alias:'MAG'},{id:77,name:'魅力',alias:'CHA'}];
 const trunc=Math.trunc, F=Math.fround, mul=(a,b)=>F(F(a)*F(b)), div=(a,b)=>F(F(a)/F(b)), clamp=(v,a,b)=>Math.min(Math.max(v,a),b);

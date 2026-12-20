@@ -1,7 +1,7 @@
-import {ATTRS,makeDB,parseCSV,get,defaultChar,simulate,createSimulationRunner,MAX_MEALS,FULL_HISTORY_LIMIT,effectivePotential,RULES,latestNightly,autoMealPolicy,attenuationAt100,daysBonus,growingAttributes,growthIntervalDeltas,mealSchedule,attributeWithoutLink} from './engine.mjs?v=0.9.5';
-import fixture from './fixture.mjs?v=0.9.5';
-import {mealRecovery,mealFrequency,mealHungerThreshold} from './frequency.mjs?v=0.9.5';
-import {validateForecastRecord,groupForecastRecords,analyzeForecastGroup,createTraceForecastRunner,cleanMealName} from './trace-model.mjs?v=0.9.5';
+import {ATTRS,makeDB,parseCSV,get,defaultChar,simulate,createSimulationRunner,MAX_MEALS,FULL_HISTORY_LIMIT,effectivePotential,RULES,latestNightly,autoMealPolicy,attenuationAt100,daysBonus,growingAttributes,growthIntervalDeltas,mealSchedule,attributeWithoutLink} from './engine.mjs?v=0.9.6';
+import fixture from './fixture.mjs?v=0.9.6';
+import {mealRecovery,mealFrequency,mealHungerThreshold} from './frequency.mjs?v=0.9.6';
+import {validateForecastRecord,groupForecastRecords,analyzeForecastGroup,createTraceForecastRunner,cleanMealName} from './trace-model.mjs?v=0.9.6';
 const $=id=>document.getElementById(id), val=id=>$(id).value, num=(id,fallback=0)=>{let x=val(id);return x===''?fallback:(Number.isFinite(+x)?Math.trunc(+x):fallback)}, checked=id=>$(id).checked;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), fmt=x=>Number(x??0).toLocaleString('ja-JP',{maximumFractionDigits:3}), signed=x=>x>0?'+'+fmt(x):fmt(x), tone=x=>x>0?'positive':x<0?'negative':'', field=(id,v,min='',max='')=>'<input aria-label="'+esc(id)+'" id="'+esc(id)+'" type="number" value="'+v+'" '+(min!==''?'min="'+min+'"':'')+' '+(max!==''?'max="'+max+'"':'')+'>';
 const dataRoot='https://raw.githubusercontent.com/pocke/elin-chara-viewer-data/main/', channel='nightly', rule=RULES.nightly;
@@ -191,7 +191,7 @@ function drawIntervalCharts(series,prefix='intervalChart_'){
  }
 }
 if(typeof window!=='undefined')window.addEventListener('resize',()=>{if(current&&!$('simOutput').hidden){drawGrowthCharts(current.result.growthSeries);drawIntervalCharts(current.result.growthIntervals)}});
-function schedule(){++runToken;current=null;setExportEnabled(false);clearTimeout(pending);pending=setTimeout(calculate,100)}
+function schedule(event){if(event?.target?.id==='presetScope'||event?.target?.id==='presetFile')return;++runToken;current=null;setExportEnabled(false);clearTimeout(pending);pending=setTimeout(calculate,100)}
 $('calcAction').onclick=()=>{
  if(!calculating){calculate();return}
  ++runToken;clearTimeout(pending);calculating=false;current=null;setExportEnabled(false);
@@ -201,7 +201,8 @@ function useFood(t){if(!t)return;directSource=t;$('traitUnit').value='raw';$('di
 function renderSaved(){$('savedList').innerHTML=saved.length?saved.map((t,i)=>'<div class="saved-row"><div><strong>'+esc(t.name)+'</strong> <small class="muted">栄養 '+fmt(get(t.ele,10))+'</small></div><div><button data-load="'+i+'" class="secondary compact">入力</button> <button data-delete="'+i+'" class="secondary compact">削除</button></div></div>').join(''):'<p class="muted">保存した料理はありません。</p>';document.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>useFood(saved[+b.dataset.load]));document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{saved.splice(+b.dataset.delete,1);persist();renderSaved()})}
 function download(name,data,kind='application/json'){let url=URL.createObjectURL(new Blob([data],{type:kind}));let a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function switchTab(t){document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==t);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));if(t==='forecast'&&forecastResult){drawGrowthCharts(forecastResult.series,'forecastChart_');drawIntervalCharts(forecastResult.result.growthIntervals,'forecastIntervalChart_')}if(t==='sim'&&current){drawGrowthCharts(current.result.growthSeries);drawIntervalCharts(current.result.growthIntervals)}if(t==='frequency')renderMealRate()}
-$('traitUnit').onchange=()=>{$('unitNote').textContent=val('traitUnit')==='display'?'アプリ独自の換算段階から内部値を推定します（例: 3 → 25、-3 → -25）。ゲーム内の文言から正確な値は復元できません。0は特性なし。':'内部値を直接入力すると、表示Lvの丸めによる誤差を避けられます。';calculate()};
+function updateTraitUnitNote(){$('unitNote').textContent=val('traitUnit')==='display'?'アプリ独自の換算段階から内部値を推定します（例: 3 → 25、-3 → -25）。ゲーム内の文言から正確な値は復元できません。0は特性なし。':'内部値を直接入力すると、表示Lvの丸めによる誤差を避けられます。'}
+$('traitUnit').onchange=()=>{updateTraitUnitNote();calculate()};
 $('sim').addEventListener('input',schedule);$('sim').addEventListener('change',schedule);
 $('copyAll').onclick=()=>{for(let a of ATTRS.slice(1))for(let k of charFields)$('c_'+a.id+'_'+k).value=val('c_70_'+k);calculate()};
 $('who').addEventListener('change',()=>{$('autoMode').value='auto';updateAutoModes();calculate()});
@@ -213,6 +214,115 @@ $('saveMeal').onclick=()=>{if(!current)return;let name=prompt('保存名',curren
 $('download').onclick=()=>{if(!current)return;let {char,result}=current;let rows=[['能力','開始基礎値','終了基礎値','上昇','入力XP合計','実XP合計','終了vPotential','終了vSourcePotential','終了一時潜在','終了XP','開始時経験値倍率（潜在100）','終了時経験値倍率（潜在100）','1食目調整XP','最終食調整XP'],...attributes.map(a=>{let s=char.attrs[a.id],t=result.char.attrs[a.id];return [a.name,s.base,t.base,t.base-s.base,result.totals[a.id]||0,result.totalGained[a.id]||0,t.vPotential,t.sourcePotential,t.temp,t.xp,attenuationAt100(s),attenuationAt100(t),result.history[0].gained[a.id]||0,result.history.at(-1).gained[a.id]||0]})];download('elin-food-result.csv','\ufeff'+rows.map(r=>r.join(',')).join('\r\n'),'text/csv;charset=utf-8')};
 $('exportCase').onclick=()=>current&&download('elin-food-case.json',JSON.stringify(current,null,2));$('exportFoods').onclick=()=>download('elin-food-saved.json',JSON.stringify(saved,null,2));
 $('importFood').onchange=async()=>{try{let files=$('importFood').files;if(!files.length)return;let s=JSON.parse(await files[0].text());if(!Array.isArray(s))s=[s.meal||s];for(let x of s){let ele=validElements(x.ele);saved.push({...x,id:'saved-import-'+Date.now()+'-'+customSerial++,name:String(x.name||'インポートした飯'),ele,tags:x.tags||[],bonus:x.bonus||{}})}persist();renderSaved()}catch(e){alert(e.message)}};
+// Input presets contain only user-entered values, not simulation history, observed records or local saved dishes.
+const PRESET_SCHEMA='elin-food-simulator-input-v1';
+const presetSpec={
+ food:{
+  numbers:['directNutrition','directQuality','directBlood','directCollagen','directCatechin'],
+  checks:['directCrafted','directFresh','directHuman','directUndead','showFoodEnc','decayed','leftover'],
+  selects:{traitUnit:['raw','display'],directOrigin:['other','meat','fish','dough'],bless:['normal','blessed','cursed','doomed'],eatMode:['auto','food','drink']},
+  texts:['directExtra','elementOrder']
+ },
+ character:{
+  numbers:['slowFood','days','daysBonus','eatGourmet','heavy','light','north','godCount','littleCount','worldTime','cannibalUntil','height','weight'],
+  checks:['human','cannibal','vampire','iron','anorexia','fixedWeight','mutant','agent'],
+  selects:{who:['pc','party','faction','npc']},texts:[]
+ },
+ simulation:{
+  numbers:['meals','mealsPerDay','minutes','seed'],checks:['dining','field'],
+  selects:{autoMode:['auto','region','idle','branch']},texts:[]
+ }
+};
+const presetGroups={all:['food','character','simulation'],food:['food'],character:['character']};
+const presetLabels={all:'すべての入力設定',food:'食事の入力設定',character:'キャラクターの入力設定'};
+const presetObject=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+function presetNumber(id){const v=val(id);return v===''?null:Number(v)}
+function capturePreset(scope){
+ const result={schema:PRESET_SCHEMA,scope};
+ for(const group of presetGroups[scope]){
+   const spec=presetSpec[group],fields={};
+   for(const id of spec.numbers)fields[id]=presetNumber(id);
+   for(const id of spec.checks)fields[id]=checked(id);
+   for(const id of [...Object.keys(spec.selects),...spec.texts])fields[id]=val(id);
+   const section=result[group]={fields};
+   if(group==='food'){
+     section.traits=Object.fromEntries(ATTRS.map(a=>[a.id,{food:presetNumber('food_'+a.id),potential:presetNumber('pot_'+a.id)}]));
+     section.source=directSource?{id:String(directSource.id??'direct'),name:String(directSource.name??'入力した食事')}:null;
+   }
+   if(group==='character')section.attributes=Object.fromEntries(attributes.map(a=>[a.id,Object.fromEntries(charFields.map(k=>[k,presetNumber('c_'+a.id+'_'+k)]))]));
+ }
+ return result;
+}
+// Validate the complete document before touching any input. Unknown keys cannot change the UI.
+function validatePreset(data){
+ if(!presetObject(data)||data.schema!==PRESET_SCHEMA||!Object.hasOwn(presetGroups,data.scope))throw Error('食育シミュレーターの入力設定JSONではありません。');
+ const updates=[];
+ const requireObject=(x,label)=>{if(!presetObject(x))throw Error(label+' がありません。');return x};
+ const requireField=(x,k)=>{if(!Object.hasOwn(x,k))throw Error('設定項目がありません：'+k);return x[k]};
+ const number=(v,id)=>{if(v!==null&&(typeof v!=='number'||!Number.isFinite(v)))throw Error('不正な数値：'+id);updates.push([id,v===null?'':String(v),false])};
+ const string=(v,id,choices)=>{if(typeof v!=='string'||(choices&&!choices.includes(v)))throw Error('不正な設定：'+id);updates.push([id,v,false])};
+ for(const group of presetGroups[data.scope]){
+   const section=requireObject(data[group],group),fields=requireObject(section.fields,group+'.fields'),spec=presetSpec[group];
+   for(const id of spec.numbers)number(requireField(fields,id),id);
+   for(const id of spec.checks){const v=requireField(fields,id);if(typeof v!=='boolean')throw Error('不正な設定：'+id);updates.push([id,v,true])}
+   for(const [id,choices] of Object.entries(spec.selects))string(requireField(fields,id),id,choices);
+   for(const id of spec.texts)string(requireField(fields,id),id);
+   if(group==='food'){
+     const traits=requireObject(section.traits,'traits');
+     for(const a of ATTRS){const v=requireObject(traits[a.id],'traits.'+a.id);number(requireField(v,'food'),'food_'+a.id);number(requireField(v,'potential'),'pot_'+a.id)}
+     if(section.source!==null&&(!presetObject(section.source)||typeof section.source.id!=='string'||typeof section.source.name!=='string'))throw Error('不正な食事名・由来');
+     if(fields.directExtra.trim())validElements(JSON.parse(fields.directExtra));
+     if(fields.elementOrder.trim()){
+       const ids=fields.elementOrder.split(',').map(x=>Number(x.trim()));
+       if(ids.some(x=>!Number.isInteger(x))||new Set(ids).size!==ids.length)throw Error('Element処理順に不正なID・重複があります');
+     }
+   }
+   if(group==='character'){
+     const attrs=requireObject(section.attributes,'attributes');
+     for(const a of attributes){const v=requireObject(attrs[a.id],'attributes.'+a.id);for(const k of charFields)number(requireField(v,k),'c_'+a.id+'_'+k)}
+   }
+ }
+ if(data.scope==='all'){
+   const w=data.character.fields.who,m=data.simulation.fields.autoMode;
+   if(!(m==='auto'||m==='region'&&(w==='pc'||w==='party')||m==='idle'&&w!=='pc'||m==='branch'&&w==='faction'))throw Error('対象と自動食事の場面が一致していません。');
+ }
+ return updates;
+}
+function applyPreset(data){
+ const updates=validatePreset(data);
+ // Rebuild the target-dependent select first; all other controls are independent.
+ for(const [id,value,isCheck] of updates){if(id==='autoMode')continue;if(isCheck)$(id).checked=value;else $(id).value=value}
+ if(presetGroups[data.scope].includes('character'))updateAutoModes();
+ if(data.scope==='all')$('autoMode').value=data.simulation.fields.autoMode;
+ if(presetGroups[data.scope].includes('food')){
+   const source=data.food.source;directSource=source?{id:source.id,name:source.name}:null;updateTraitUnitNote();
+ }
+ calculate();
+}
+function presetStatus(message,error=false){const el=$('presetStatus');el.hidden=!message;el.textContent=message;el.classList.toggle('error',error)}
+$('presetExport').onclick=()=>{
+ try{
+   const scope=val('presetScope'),data=capturePreset(scope);validatePreset(data);
+   download('elin-food-'+scope+'-inputs.json',JSON.stringify(data,null,2));
+   presetStatus(presetLabels[scope]+'を出力しました。');
+ }catch(e){presetStatus('出力できません：'+e.message,true)}
+};
+let presetLoadToken=0;
+async function loadPresetFiles(inputFiles){
+ const token=++presetLoadToken,files=Array.from(inputFiles??[]);
+ if(!files.length)return;
+ if(files.length!==1){presetStatus('設定JSONは1件ずつ読み込んでください。',true);return}
+ try{
+   const file=files[0];
+   if(file.size>2*1024*1024)throw Error('設定JSONのサイズは2MB以下にしてください。');
+   const data=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+   if(token!==presetLoadToken)return;
+   applyPreset(data);
+   presetStatus(presetLabels[data.scope]+'を読み込みました：'+file.name);
+ }catch(e){if(token===presetLoadToken)presetStatus('読み込み失敗：'+e.message,true)}
+}
+$('presetChoose').onclick=()=>$('presetFile').click();
+$('presetFile').onchange=()=>{const files=Array.from($('presetFile').files??[]);$('presetFile').value='';return loadPresetFiles(files)};
 // The new tab uses observed snapshots, with the same engine as manual input.
 let forecastGroups=[],forecastAnalysis=null,forecastResult=null,forecastToken=0,forecastLoading=0;
 const showForecastNote=msg=>{$('forecastEmpty').textContent=msg;$('forecastEmpty').hidden=false;};
@@ -299,10 +409,21 @@ forecastDrop.ondrop=e=>{
   $('forecastFiles').value='';
   return loadForecastFiles(files);
 };
-// Prevent accidental navigation to a dropped local file outside the drop zone.
+const presetDrop=$('presetDrop');
+const highlightPresetDrop=e=>{if(!isForecastFileDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';presetDrop.classList.toggle('is-dragover',true)};
+presetDrop.ondragenter=highlightPresetDrop;
+presetDrop.ondragover=highlightPresetDrop;
+presetDrop.ondragleave=e=>{if(e.relatedTarget&&presetDrop.contains(e.relatedTarget))return;presetDrop.classList.toggle('is-dragover',false)};
+presetDrop.ondrop=e=>{
+ presetDrop.classList.toggle('is-dragover',false);
+ if(!isForecastFileDrag(e))return;
+ e.preventDefault();e.stopPropagation();$('presetFile').value='';
+ return loadPresetFiles(Array.from(e.dataTransfer.files??[]));
+};
+// Prevent accidental navigation to a dropped local file outside either drop zone.
 if(typeof window!=='undefined'){
   const preventForecastFileNavigation=e=>{
-    if(!$('forecast').hidden&&isForecastFileDrag(e))e.preventDefault();
+    if((!$('forecast').hidden||!$('sim').hidden)&&isForecastFileDrag(e))e.preventDefault();
   };
   window.addEventListener('dragover',preventForecastFileNavigation);
   window.addEventListener('drop',preventForecastFileNavigation);
