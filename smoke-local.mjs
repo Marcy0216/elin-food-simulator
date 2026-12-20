@@ -143,15 +143,23 @@ assert.doesNotMatch(nodes.get('forecastIntervalBars').innerHTML,/forecastInterva
 nodes.get('forecastClear').onclick();
 assert.equal(nodes.get('forecastGroupPanel').hidden,true);
 assert.equal(nodes.get('forecastOutput').hidden,true);
-nodes.get('forecastFiles').files=traceRecords.slice(0,2).map((r,i)=>({name:'trace-'+i+'.json',text:async()=>JSON.stringify(r)}));
-await nodes.get('forecastFiles').onchange();
+const dropFiles=traceRecords.slice(0,2).map((r,i)=>({name:'drop-'+i+'.json',text:async()=>JSON.stringify(r)}));
+const dropZone=nodes.get('forecastDrop');
+let prevented=false, stopped=false;
+const dragEvent={dataTransfer:{types:['Files'],files:dropFiles},preventDefault(){prevented=true},stopPropagation(){stopped=true}};
+dropZone.ondragover(dragEvent);
+assert.equal(prevented,true);assert.equal(dragEvent.dataTransfer.dropEffect,'copy');
+prevented=false;
+await dropZone.ondrop(dragEvent);
+assert.equal(prevented,true);assert.equal(stopped,true);
+assert.equal(nodes.get('forecastFiles').value,'');
 assert.match(nodes.get('forecastFileStatus').textContent,/2件の記録/);
 assert.doesNotMatch(nodes.get('forecastWarnings').innerHTML,/20件未満/);
 nodes.get('forecastMeals').value='10';await nodes.get('forecastRun').onclick();
 assert.equal(nodes.get('forecastOutput').hidden,false);
 assert.doesNotMatch(nodes.get('forecastResultNotes').innerHTML,/予測は食事による成長のみ/);
 nodes.get('forecastClear').onclick();
-console.log('Forecast import, group selection, frequency, result, charts, short traces and clear (DOM stub) verified.');
+console.log('Forecast file picker and multiple-file drag/drop (v1/v2), group selection, frequency, result, charts, short traces and clear (DOM stub) verified.');
 // Frequency page: no clock settings are invented; the independent calculator can import real settings.
 assert.ok(nodes.has('frequency'));
 assert.equal(nodes.get('rateHunger').placeholder,'自動（60）');

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Elin 食育シミュレーター</title><link rel="stylesheet" href="style.css"></head><body>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Elin 食育シミュレーター</title><link rel="stylesheet" href="style.css?v=0.9.5"></head><body>
 <header><div class="brand"><h1>Elin 食育シミュレーター</h1><p>Nightly 最新版向け</p></div></header>
 <div class="shell"><nav aria-label="画面"><button data-tab="sim" class="active">食事シミュレーション</button><button data-tab="forecast">実測データから予測</button><button data-tab="frequency">食事頻度計算</button></nav>
 <div id="dataStatus" role="status" class="status" hidden></div>
@@ -23,7 +23,7 @@
 <main id="forecast" class="page" hidden><div class="workspace forecast-workspace">
 <section class="panel"><h2>食事記録を読み込む</h2>
 <p class="muted small">同じキャラクターのElinFoodTrace JSONを2件以上選択してください。旧形式・新形式のJSONを混在して読み込めます。</p>
-<div class="trace-upload"><label>食事データJSON<input id="forecastFiles" type="file" multiple accept=".json,application/json"></label><div class="section-head"><small id="forecastFileStatus" role="status" class="muted">未選択</small><button id="forecastClear" class="secondary compact">クリア</button></div></div>
+<div id="forecastDrop" class="trace-upload"><div class="trace-drop-content"><strong>JSONファイルをここにドラッグ＆ドロップ</strong><button id="forecastChoose" type="button" class="secondary">ファイルを選択</button><input id="forecastFiles" type="file" multiple accept=".json,application/json" aria-label="食事データJSON" hidden></div><div class="section-head"><small id="forecastFileStatus" role="status" class="muted">未選択</small><button id="forecastClear" type="button" class="secondary compact">クリア</button></div></div>
 <div id="forecastErrors"></div>
 <div id="forecastGroupPanel" hidden><label>対象の記録<select id="forecastGroup"></select></label><div id="forecastSummary" class="metrics"></div><div id="forecastWarnings"></div>
 <details><summary>記録された食事と能力の詳細</summary><div id="forecastObserved" class="table-wrap"></div></details>
@@ -99,4 +99,4 @@
 </div>
 <details><summary>計算条件・精度について</summary><p class="small muted">参照版 EA 23.365 Nightly。通常の空腹増加は50ターンごとに1/3の確率。ワールドマップでは移動時の強制ターンと速度差で決まる通常ターンを合計します。日付タイマーのフレーム端数切り捨ても反映します。</p><p class="small muted">一定FPS・速度・食事供給・連続したゲーム進行を仮定した期待値です。AIの食事探索、食事開始の遅れ、睡眠・特殊時間進行・空腹度100での増加打ち切り、移動・行動の割り込みは再現しません。食前空腹度の自動値はNPCが60、ワールドマップのPCが66です。移動後の自動食事のみを想定する場合は66を入力してください。PCの通常マップでは指定空腹度で手動摂取するモデルです。</p><p class="small muted">「栄養満点」は食事経験値の補正であり、空腹度の回復量には影響しません。必要な時間設定は実ゲームから取得してください。</p></details>
 </section></div></main>
-</div><footer>非公式ファンツール • 参照コード計算</footer><script type="module" src="app.mjs"></script></body></html>
+</div><footer>非公式ファンツール • 参照コード計算</footer><script type="module" src="app.mjs?v=0.9.5"></script></body></html>

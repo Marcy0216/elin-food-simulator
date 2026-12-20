@@ -1,7 +1,7 @@
-import {ATTRS,makeDB,parseCSV,get,defaultChar,simulate,createSimulationRunner,MAX_MEALS,FULL_HISTORY_LIMIT,effectivePotential,RULES,latestNightly,autoMealPolicy,attenuationAt100,daysBonus,growingAttributes,growthIntervalDeltas,mealSchedule,attributeWithoutLink} from './engine.mjs';
-import fixture from './fixture.mjs';
-import {mealRecovery,mealFrequency,mealHungerThreshold} from './frequency.mjs';
-import {validateForecastRecord,groupForecastRecords,analyzeForecastGroup,createTraceForecastRunner,cleanMealName} from './trace-model.mjs';
+import {ATTRS,makeDB,parseCSV,get,defaultChar,simulate,createSimulationRunner,MAX_MEALS,FULL_HISTORY_LIMIT,effectivePotential,RULES,latestNightly,autoMealPolicy,attenuationAt100,daysBonus,growingAttributes,growthIntervalDeltas,mealSchedule,attributeWithoutLink} from './engine.mjs?v=0.9.5';
+import fixture from './fixture.mjs?v=0.9.5';
+import {mealRecovery,mealFrequency,mealHungerThreshold} from './frequency.mjs?v=0.9.5';
+import {validateForecastRecord,groupForecastRecords,analyzeForecastGroup,createTraceForecastRunner,cleanMealName} from './trace-model.mjs?v=0.9.5';
 const $=id=>document.getElementById(id), val=id=>$(id).value, num=(id,fallback=0)=>{let x=val(id);return x===''?fallback:(Number.isFinite(+x)?Math.trunc(+x):fallback)}, checked=id=>$(id).checked;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), fmt=x=>Number(x??0).toLocaleString('ja-JP',{maximumFractionDigits:3}), signed=x=>x>0?'+'+fmt(x):fmt(x), tone=x=>x>0?'positive':x<0?'negative':'', field=(id,v,min='',max='')=>'<input aria-label="'+esc(id)+'" id="'+esc(id)+'" type="number" value="'+v+'" '+(min!==''?'min="'+min+'"':'')+' '+(max!==''?'max="'+max+'"':'')+'>';
 const dataRoot='https://raw.githubusercontent.com/pocke/elin-chara-viewer-data/main/', channel='nightly', rule=RULES.nightly;
@@ -248,8 +248,8 @@ function selectForecastGroup(reset=true){
     $('forecastSummary').innerHTML='';$('forecastObserved').innerHTML='';$('forecastWarnings').innerHTML='<div class="notice">'+esc(e.message)+'</div>';$('forecastRun').disabled=true;
   }
 }
-$('forecastFiles').onchange=async()=>{
-  const files=Array.from($('forecastFiles').files??[]);const load=++forecastLoading;
+async function loadForecastFiles(inputFiles){
+  const files=Array.from(inputFiles??[]);const load=++forecastLoading;
   forecastGroups=[];forecastAnalysis=null;resetForecastResult();$('forecastGroupPanel').hidden=true;$('forecastErrors').innerHTML='';
   if(!files.length){$('forecastFileStatus').textContent='未選択';return}
   $('forecastFileStatus').textContent='読み込み中…';
@@ -271,7 +271,42 @@ $('forecastFiles').onchange=async()=>{
     $('forecastGroup').innerHTML=forecastGroups.map((g,i)=>'<option value="'+i+'">'+esc(g.label)+'</option>').join('');$('forecastGroup').value='0';
     $('forecastGroupPanel').hidden=false;selectForecastGroup();
   }catch(e){$('forecastErrors').innerHTML='<div class="notice">'+esc(e.message)+'</div>'}
+}
+$('forecastChoose').onclick=()=>$('forecastFiles').click();
+$('forecastFiles').onchange=()=>loadForecastFiles($('forecastFiles').files);
+const forecastDrop=$('forecastDrop');
+const isForecastFileDrag=e=>!!e.dataTransfer&&(Array.from(e.dataTransfer.types??[]).includes('Files')||!!e.dataTransfer.files?.length);
+const highlightForecastDrop=e=>{
+  if(!isForecastFileDrag(e))return;
+  e.preventDefault();
+  if(e.dataTransfer)e.dataTransfer.dropEffect='copy';
+  forecastDrop.classList.toggle('is-dragover',true);
 };
+forecastDrop.ondragenter=highlightForecastDrop;
+forecastDrop.ondragover=highlightForecastDrop;
+forecastDrop.ondragleave=e=>{
+  if(e.relatedTarget&&forecastDrop.contains(e.relatedTarget))return;
+  forecastDrop.classList.toggle('is-dragover',false);
+};
+forecastDrop.ondrop=e=>{
+  forecastDrop.classList.toggle('is-dragover',false);
+  if(!isForecastFileDrag(e))return;
+  e.preventDefault();e.stopPropagation();
+  const files=Array.from(e.dataTransfer.files??[]);
+  if(!files.length)return;
+  // Both methods replace the current selection and use the same parser.
+  // Copy the FileList immediately; browsers release the drag data after drop.
+  $('forecastFiles').value='';
+  return loadForecastFiles(files);
+};
+// Prevent accidental navigation to a dropped local file outside the drop zone.
+if(typeof window!=='undefined'){
+  const preventForecastFileNavigation=e=>{
+    if(!$('forecast').hidden&&isForecastFileDrag(e))e.preventDefault();
+  };
+  window.addEventListener('dragover',preventForecastFileNavigation);
+  window.addEventListener('drop',preventForecastFileNavigation);
+}
 $('forecastClear').onclick=clearForecast;
 $('forecastGroup').onchange=()=>selectForecastGroup();
 for(const id of ['forecastMeals','forecastRate','forecastDays','forecastPattern','forecastSeed'])$(id).onchange=()=>resetForecastResult();
