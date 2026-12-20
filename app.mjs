@@ -20,7 +20,7 @@ function buildInputs(){
 }
 function status(text,isError=false){const el=$('dataStatus');el.hidden=!isError;el.textContent=isError?text:'';el.classList.toggle('error',isError)}
 async function fetchText(url){let r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(14000)});if(!r.ok)throw Error('HTTP '+r.status);return r.text()}
-async function loadData(){
+export async function loadData(){
  const t=++loadToken;latestVersion=null;dataMode='checking';status('Nightly 最新の公開データを確認中… 直接入力は利用できます。');
  try{
   const keys=['elements'];
@@ -381,4 +381,4 @@ $('rateApplySim').onclick=()=>{if(!rateResult)return;$('mealsPerDay').value=Stri
 $('rateApplyForecast').onclick=()=>{if(!rateResult||!forecastAnalysis)return;$('forecastRate').value=String(rateResult.mealsPerDay);resetForecastResult();switchTab('forecast')};
 
 buildInputs();updateAutoModes();refreshDB();loadData();renderMealRate();
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));$('reload').onclick=loadData;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));

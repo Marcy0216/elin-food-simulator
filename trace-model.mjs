@@ -1,3 +1,4 @@
+import {normalizeTraceRecord} from './trace-format.mjs';
 // Forecast from user-exported ElinFoodTrace records; all meal arithmetic uses engine.mjs.
 import {ATTRS, MAX_MEALS, GROWTH_SAMPLE_LIMIT, attributeWithoutLink, daysBonus, eat, random, validateRuntimeTrace, i32, createGrowthIntervalRecorder} from './engine.mjs';
 const minsPerDay=1440;
@@ -8,6 +9,7 @@ const traceValue=(c,id)=>attributeWithoutLink(c.attrs[id]);
 const traceValues=c=>mainIds.map(id=>traceValue(c,id));
 export function cleanMealName(name){return String(name??'食事').replace(/<[^>]*>/g,'').replace(/\s*\(UID:[^)]*\)/gi,'').replace(/^[\d,]+品の/,'').trim()}
 export function validateForecastRecord(r){
+  r=normalizeTraceRecord(r);
   guard(r?.schema==='elin.foodtrace.v1','ElinFoodTrace のJSONではありません');
   guard(r.channel==='nightly','Nightly の記録のみ対応しています');
   guard(typeof r.utc==='string'&&Number.isFinite(Date.parse(r.utc)),'記録日時が不足しています');
@@ -26,19 +28,20 @@ export function validateForecastRecord(r){
 const orderedJson=o=>JSON.stringify(Object.entries(o??{}).sort(([a],[b])=>a.localeCompare(b)));
 const traceKey=r=>JSON.stringify([r.utc,characterKey(r),r.before.worldTime,r.before.attrs,r.food.id,r.food.ele]);
 const charUID=r=>r.before.uid??r.before.charaUid??r.charaUid??null;
+const traceSaveKey=r=>r.saveKey??(typeof r.saveId==='string'?(r.saveCloud?'cloud_':'')+r.saveId:null);
 function characterKey(r){
   const c=r.before,uid=charUID(r);
   // Older traces omit UID; separate obvious profiles, but same-profile identity cannot be proved.
   const profile=c.isPC?'PC':JSON.stringify([c.height,c.party,c.faction,c.factionOrMinion,mainIds.map(id=>c.attrs[id].source)]);
-  return JSON.stringify([r.assemblySha256??r.assemblyVersion??'unknown',uid===null?profile:'uid:'+uid]);
+  return JSON.stringify([r.assemblySha256??r.assemblyVersion??'unknown',traceSaveKey(r),uid===null?profile:'uid:'+uid]);
 }
 export function groupForecastRecords(records){
   const groups=new Map(), seen=new Set();
   for(const record of records){const r=validateForecastRecord(record),key=traceKey(r);if(seen.has(key))continue;seen.add(key);const group=characterKey(r);if(!groups.has(group))groups.set(group,[]);groups.get(group).push(r)}
   return [...groups.values()].map(records=>{
     records.sort((a,b)=>Date.parse(a.utc)-Date.parse(b.utc)||a.utc.localeCompare(b.utc)||a.before.worldTime-b.before.worldTime);
-    const c=records.at(-1).after,uid=charUID(records[0]),name=records[0].before.name??records[0].before.charaName;
-    return {records,legacy:uid===null,label:(name|| (c.isPC?'PC':c.party?'仲間':c.faction?'所属NPC':'NPC'))+(uid===null?(c.height?'・身長 '+c.height+'cm':''):'・UID '+uid)+'・'+cleanMealName(records.at(-1).food.name)+'（'+records.length+'件）'};
+    const c=records.at(-1).after,uid=charUID(records[0]),name=records[0].before.name??records[0].before.charaName??records[0].charaName,save=traceSaveKey(records[0]);
+    return {records,legacy:uid===null,saveKey:save,label:(name|| (c.isPC?'PC':c.party?'仲間':c.faction?'所属NPC':'NPC'))+(uid===null?(c.height?'・身長 '+c.height+'cm':''):'・UID '+uid)+(save?'・'+save:'・セーブ不明')+'・'+cleanMealName(records.at(-1).food.name)+'（'+records.length+'件）'};
   }).sort((a,b)=>b.records.length-a.records.length);
 }
 function bonusRange(c,bonus){

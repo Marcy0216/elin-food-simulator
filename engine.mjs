@@ -1,3 +1,4 @@
+import {normalizeTraceRecord} from './trace-format.mjs';
 // Independent model of the reference methods, not game code or assets.
 export const ATTRS = [{id:70,name:'筋力',alias:'STR'},{id:71,name:'耐久',alias:'END'},{id:72,name:'器用',alias:'DEX'},{id:73,name:'感覚',alias:'PER'},{id:74,name:'学習',alias:'LER'},{id:75,name:'意志',alias:'WIL'},{id:76,name:'魔力',alias:'MAG'},{id:77,name:'魅力',alias:'CHA'}];
 const trunc=Math.trunc, F=Math.fround, mul=(a,b)=>F(F(a)*F(b)), div=(a,b)=>F(F(a)/F(b)), clamp=(v,a,b)=>Math.min(Math.max(v,a),b);
@@ -310,7 +311,6 @@ export function eat(food,char,options,db,rng,owned=false){
     // Flavor-talk randomness, if simulated, precedes the nutrition calls.
     if(c.faction&&!c.isPC&&!options.replay){
       if(c.numEaten!=null){let n=c.numEaten;if(n<2||c.favFood){if(n!==1&&!c.favFood)rng.rnd(4,'food.nice')}else if(n>3)rng.rnd(n,'food.bored')}
-      else events.push('NPCの食事歴・会話乱数が未指定。予測シードの完全再現対象外');
     }
     if(bless==='blessed')factor('祝福',1.5);if(bless==='cursed'||bless==='doomed')factor('呪い',.5);
     if(c.cannibal){if(hasHuman)factor('カンニバリズム（人肉）',1.3);else{factor('カンニバリズム（人肉以外）',.5);nut=idiv(nut,2)}}
@@ -443,6 +443,7 @@ export function simulate(food,char,opt,db,config={}){
 
 // Runtime trace replay verifies actual ProcNutrition input and output, not a generated "golden" result.
 export function validateRuntimeTrace(record,db){
+  record=normalizeTraceRecord(record);
   if(record.schema!=='elin.foodtrace.v1')throw Error('対応していない検証形式です');
   let channel=record.channel, rules=RULES[channel];if(!rules)throw Error('未知のゲーム版');
   const n=record.nutrition;if(!n)throw Error('ProcNutrition の記録がありません');

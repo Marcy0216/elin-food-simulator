@@ -23,7 +23,7 @@ parse(fs.readFileSync(new URL('./index.html',import.meta.url),'utf8'));
 globalThis.document={getElementById:id=>nodes.get(id)||null,querySelectorAll:()=>[],body:new Node('body')};
 globalThis.localStorage={getItem:()=>null,setItem(){}};
 globalThis.fetch=async()=>{throw Error('offline test')};
-await import('./app.mjs');
+const {loadData}=await import('./app.mjs');
 await new Promise(r=>setTimeout(r,100));
 assert.match(nodes.get('growthResult').innerHTML,/筋力/);
 assert.match(nodes.get('growthHeading').textContent,/100食/);
@@ -42,12 +42,14 @@ assert.match(nodes.get('growthResult').innerHTML,/% → /);
 assert.doesNotMatch(nodes.get('warnings').innerHTML,/指定シード/);
 assert.equal(nodes.has('version'),false);
 assert.equal(nodes.has('theme'),false);
+assert.equal(nodes.has('reload'),false);
+assert.doesNotMatch(fs.readFileSync(new URL('./index.html',import.meta.url),'utf8'),/class="logo"|最新版を再取得/);
 assert.match(nodes.get('dataStatus').textContent,/最新版を確認できません/);
 assert.equal(nodes.get('dataStatus').hidden,false);
 const csv=rows=>{const keys=[...new Set(rows.flatMap(x=>Object.keys(x)))];const esc=v=>'"'+String(v??'').replaceAll('"','""')+'"';return [keys.join(','),...rows.map(r=>keys.map(k=>esc(r[k])).join(','))].join('\n')};
 let urls=[];
 globalThis.fetch=async url=>{urls.push(url);let text;if(url.endsWith('index.json'))text=JSON.stringify([{channel:'nightly',version:'EA 23.365',slug:'EA-23.365'},{channel:'stable',version:'EA 24.001',slug:'EA-24.001'},{channel:'nightly',version:'EA 23.366',slug:'EA-23.366'}]);else if(url.endsWith('meta.json'))text=JSON.stringify({channel:'nightly',version:'EA 23.366'});else{const k=url.split('/').at(-1).replace('.csv','');text=csv(fixture[k]||[])}return {ok:true,text:async()=>text}};
-await nodes.get('reload').onclick();
+await loadData();
 assert.match(nodes.get('dataStatus').textContent,/23.366/);
 assert.match(nodes.get('dataStatus').textContent,/未検証/);
 assert.equal(nodes.get('dataStatus').hidden,false);
@@ -57,7 +59,7 @@ console.log('UI initialization, light-only controls, latest Nightly and version-
 
 // The successful matching Nightly import must leave no supplemental status text or space.
 globalThis.fetch=async url=>{let text;if(url.endsWith('index.json'))text=JSON.stringify([{channel:'nightly',version:'EA 23.365',slug:'EA-23.365'}]);else if(url.endsWith('meta.json'))text=JSON.stringify({channel:'nightly',version:'EA 23.365'});else{const k=url.split('/').at(-1).replace('.csv','');text=csv(fixture[k]||[])}return {ok:true,text:async()=>text}};
-await nodes.get('reload').onclick();
+await loadData();
 assert.equal(nodes.get('dataStatus').hidden,true);
 assert.equal(nodes.get('dataStatus').textContent,'');
 console.log('Normal import status hidden; warnings preserved.');
@@ -121,7 +123,8 @@ console.log('Dynamic day bonus UI and reset verified (DOM stub).');
 
 // Upload 25 generated trace records, choose a group and calculate using the latest state.
 const {syntheticRecords}=await import('./test-trace.mjs');
-const traceRecords=syntheticRecords();
+const {packTraceRecord}=await import("./trace-format.mjs");
+const traceRecords=syntheticRecords().map((r,i)=>i%2===0?packTraceRecord(r):r);
 nodes.get('forecastFiles').files=traceRecords.map((r,i)=>({name:'trace-'+i+'.json',text:async()=>JSON.stringify(r)}));
 await nodes.get('forecastFiles').onchange();
 assert.match(nodes.get('forecastFileStatus').textContent,/25件の記録/);
@@ -130,6 +133,7 @@ assert.equal(nodes.get('forecastRate').value,'0.2');
 nodes.get('forecastMeals').value='100';await nodes.get('forecastRun').onclick();
 assert.equal(nodes.get('forecastOutput').hidden,false);
 assert.equal(nodes.get('forecastExport').disabled,false);
+assert.doesNotMatch(nodes.get('forecastResultNotes').innerHTML,/NPCの食事歴・会話乱数/);
 assert.match(nodes.get('forecastResultMetrics').innerHTML,/500日/);
 assert.match(nodes.get('forecastGraphs').innerHTML,/forecastChart_70/);
 assert.doesNotMatch(nodes.get('forecastGraphs').innerHTML,/forecastChart_71/);

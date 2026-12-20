@@ -55,3 +55,29 @@ const gap=structuredClone(records);gap[1].before.attrs[71].xp++;const ag=analyze
 const rolled=structuredClone(records);rolled[2].before.worldTime=0;assert.throws(()=>analyzeForecastGroup({records:rolled},db),/逆行/);
 let old=structuredClone(records);for(const x of old){delete x.before.uid;delete x.after.uid}assert.equal(groupForecastRecords(old)[0].legacy,true);
 console.log('Trace forecast: chronological grouping/deduplication, measured frequency, day range, last state, combined base, replay, batching and validation verified.');
+
+// The organized format is only a serialization boundary. Every value remains
+// available to the unchanged engine, including different inner/outer hunger.
+const {packTraceRecord,normalizeTraceRecord}=await import('./trace-format.mjs');
+const withSave=records.map(r=>({...r,saveId:'world_2',saveKey:'world_2',saveCloud:false,charaUid:12,charaName:'テスト',traceModVersion:'0.6.0'}));
+const packed=withSave.map(packTraceRecord);
+for(let i=0;i<packed.length;i++)assert.deepEqual(normalizeTraceRecord(JSON.parse(JSON.stringify(packed[i]))),withSave[i]);
+const mixed=groupForecastRecords([withSave[0],...packed,...packed.map(r=>({...r,save:{...r.save,saveId:'world_3',saveKey:'world_3'}}))]);
+assert.equal(mixed.length,2);assert.deepEqual(mixed.map(g=>g.records.length),[25,25]);
+assert.equal(mixed[0].records[0].schema,'elin.foodtrace.v1');
+const v2Analysis=analyzeForecastGroup(mixed.find(g=>g.saveKey==='world_2'),db);
+const v2Runner=createTraceForecastRunner(v2Analysis,db,{meals:100,rate:0.2,days:239,seed:3});
+v2Runner.advance(100);assert.deepEqual(v2Runner.result(),r);
+const special=structuredClone(withSave[0]);
+special.before.extraTest={x:null};
+special.nutrition.innerOnly='evidence';
+special.topExtra=[0,false,null];
+special.mealInterval={complete:true,reason:'ok',sessionId:'test',previousLog:'a.json',startHunger:0,endHunger:60,normalTurns:120,forcedTurns:30,normal:{turns:120},forced:{turns:30},startSettings:{fps:144},endSettings:{fps:null},startWorldTime:12000,endWorldTime:13000,extraTest:{raw:true}};
+assert.deepEqual(normalizeTraceRecord(packTraceRecord(special)),special);
+const nutritionOnly=structuredClone(special);
+for(const k of ['before','after','food','options'])delete nutritionOnly[k];
+assert.deepEqual(normalizeTraceRecord(packTraceRecord(nutritionOnly)),nutritionOnly);
+assert.throws(()=>normalizeTraceRecord({...packed[0],before:{...packed[0].before,clock:1}}),/clock/);
+assert.throws(()=>normalizeTraceRecord({...packed[0],extra:{schema:'wrong'}}),/重複/);
+assert.throws(()=>validateForecastRecord({...packed[0],source:{...packed[0].source,channel:'stable'}}),/Nightly/);
+console.log('Grouped JSON v2: lossless round-trip, old/new mixed imports, save isolation, standalone nutrition, extra fields, and identical forecast verified.');
